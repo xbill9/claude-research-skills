@@ -4,7 +4,7 @@
 
 PLUGIN := plugin
 
-.PHONY: all help deps lint format sync test network validate manifest check clean
+.PHONY: all help deps install lint format sync test network validate manifest check clean
 
 all: help
 
@@ -14,6 +14,7 @@ help:
 	@echo "========================================================="
 	@echo "Available commands:"
 	@echo "  make deps      - check dependencies; pip-install ruff and pymupdf if missing"
+	@echo "  make install   - validate, then reinstall research-kit from this folder (user scope)"
 	@echo "  make lint      - ruff check + ruff format --check, version check"
 	@echo "  make format    - ruff format, then re-sync pdf_tools.py into the skills"
 	@echo "  make sync      - copy scripts/pdf_tools.py over the five skills' copies"
@@ -30,6 +31,15 @@ deps:
 	@python3 -c 'import pymupdf' 2>/dev/null || python3 -m pip install pymupdf
 	@command -v claude >/dev/null || echo "claude not found (needed for make validate)"
 	@echo "deps OK: $$(ruff --version), pymupdf $$(python3 -c 'import pymupdf; print(pymupdf.VersionBind)')"
+
+# The plugin is installed from this directory as a marketplace. `claude plugin
+# update` compares version numbers only, so an edit without a version bump never
+# reaches the installed copy; uninstall + install snapshots the working tree every
+# time. The first run adds the marketplace if it is missing.
+install: validate
+	claude plugin marketplace update claude-research-skills || claude plugin marketplace add $(CURDIR)
+	-claude plugin uninstall --keep-data --scope user research-kit@claude-research-skills
+	claude plugin install --scope user research-kit@claude-research-skills
 
 lint: manifest
 	@command -v ruff >/dev/null || { echo "ruff not found; install with: pip install ruff"; exit 1; }
