@@ -4,7 +4,7 @@
 
 PLUGIN := plugin
 
-.PHONY: all help deps lint format test network validate manifest check clean
+.PHONY: all help deps lint format sync test network validate manifest check clean
 
 all: help
 
@@ -16,6 +16,7 @@ help:
 	@echo "  make deps      - check dependencies; pip-install ruff and pymupdf if missing"
 	@echo "  make lint      - ruff check + ruff format --check, version check"
 	@echo "  make format    - ruff format, then re-sync pdf_tools.py into the skills"
+	@echo "  make sync      - copy scripts/pdf_tools.py over the five skills' copies"
 	@echo "  make test      - offline checks (tests/test_plugin.py)"
 	@echo "  make network   - offline checks plus live Crossref checks"
 	@echo "  make validate  - claude plugin validate on the plugin and the marketplace"
@@ -36,10 +37,13 @@ lint: manifest
 	ruff format --check .
 	@echo "lint OK"
 
-# The sync hook fires only on Write/Edit, so a Bash-run format leaves the
-# skills' copies of pdf_tools.py stale; copy the master over them.
 format:
 	ruff format .
+	@$(MAKE) --no-print-directory sync
+
+# The sync hook fires only on Write/Edit, so a Bash-run edit or format leaves
+# the skills' copies of pdf_tools.py stale; copy the master over them.
+sync:
 	@for d in $(PLUGIN)/skills/*/scripts; do \
 		[ -f $$d/pdf_tools.py ] && cp scripts/pdf_tools.py $$d/pdf_tools.py; \
 	done; true
